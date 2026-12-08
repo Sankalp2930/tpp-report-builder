@@ -46,11 +46,17 @@ let vault=null;
 const get=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
 const put=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}};
 function launch(html){document.open();document.write(html);document.close()}
+// The vault holds either the settings (letterhead, sites, inspector) as JSON, or, in older versions, the whole app.
+async function start(content){
+  if(content.trim().startsWith("<")){launch(content);return}
+  const app=await (await fetch("app.html",{cache:"no-store"})).text();
+  const cfg="<script>window.TPP_CONFIG="+content.replace(/</g,"\\u003c")+"<\/script>";
+  launch(app.replace("<head>","<head>\n"+cfg))}
 async function load(){
   try{const r=await fetch("vault.json",{cache:"no-store"});vault=await r.json()}
   catch(e){$("f").hidden=false;$("err").textContent="Could not load the app. Check your connection.";return}
   const k=get("tpp:k");
-  if(k){try{const o=await TPPVault.withKey(vault,k);launch(o.app);return}catch(e){try{sessionStorage.clear()}catch(_){}}}
+  if(k){try{const o=await TPPVault.withKey(vault,k);await start(o.app);return}catch(e){try{sessionStorage.clear()}catch(_){}}}
   $("f").hidden=false;$("u").focus();
 }
 $("f").addEventListener("submit",async e=>{
@@ -60,7 +66,7 @@ $("f").addEventListener("submit",async e=>{
     const o=await TPPVault.open(vault,$("u").value,$("p").value);
     const me=o.dir.find(d=>d.id===o.id)||{name:$("u").value.trim(),role:"user"};
     put("tpp:k",o.raw);put("tpp:u",JSON.stringify({name:me.name,role:me.role,id:o.id}));
-    launch(o.app);
+    await start(o.app);
   }catch(err){$("err").textContent="Username or password is incorrect.";$("go").disabled=false;$("go").textContent="Sign in";$("p").select()}
 });
 load();

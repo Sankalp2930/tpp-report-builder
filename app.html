@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>if(!window.TPP_CONFIG)location.replace("./")</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TPP Report Builder</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c8371e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TPP Reports">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical site-office tool, calm and exact.
+   IDEA: an inspector's clipboard beside the printed letter-size report.
+   PICTURE: the live report pages themselves, exactly as they will print.
+   COLOUR and TYPE: stone ground, white panels, black ink, brick accent; Schibsted Grotesk for the tool, Times for the report.
+   LAYOUT: controls column left, scrolling page preview right; stacks on narrow screens. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#141210,#eeeae4);--mute:light-dark(#6b655d,#a59d93);--line:light-dark(#d4cfc7,#3a3530);--acc:#c8371e;--accInk:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:22px;line-height:1.1;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+.wrap{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:20px;padding:20px max(2vw,14px);max-width:1500px;margin:0 auto}
+.side{display:flex;flex-direction:column;gap:14px;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+.side::after{content:"";flex:0 0 60vh}
+.pgroup{border-radius:8px;padding:0 6px 6px;margin:0 -6px;transition:background .2s}
+.pgroup.on{background:light-dark(#f6e3df,#3a221d)}
+.pwrap.on .pbar b{color:#c8371e}
+.pi.hl{outline:3px solid #c8371e;outline-offset:1px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input[type=text],input[type=date],select,textarea{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+textarea{min-height:60px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk);font-weight:600}
+button.sm{min-height:32px;padding:0 9px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px max(2vw,14px) 0;max-width:1500px;margin:0 auto}
+.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--acc);color:var(--acc)}
+.photos{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.ph{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ph img{width:64px;height:64px;object-fit:cover;border-radius:5px;display:block}
+.ph input{font-size:15px;padding:6px 8px}
+.ph .ctl{display:flex;flex-direction:column;gap:3px}
+.ph .ctl button{min-height:20px;height:20px;padding:0 7px;font-size:12px;line-height:1}
+.ph.dragging{opacity:.4}
+.pgsep{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;margin:8px 0 0;border-top:1px solid var(--line);padding-top:8px}
+.pbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.pi{cursor:move;touch-action:none;user-select:none}
+.pi img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.pi .cap{position:absolute;bottom:100%;left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.pi:hover,.pi.act{outline:2px dashed #c8371e;outline-offset:1px}
+.pi .rh{position:absolute;width:16px;height:16px;background:#c8371e;border:2px solid #fff;border-radius:3px;opacity:0;touch-action:none}
+.pi .rh.se{right:-8px;bottom:-8px;cursor:nwse-resize}.pi .rh.nw{left:-8px;top:-8px;cursor:nwse-resize}
+.pi .rh.ne{right:-8px;top:-8px;cursor:nesw-resize}.pi .rh.sw{left:-8px;bottom:-8px;cursor:nesw-resize}
+.pi:hover .rh{opacity:.6}.pi.sel .rh,.pi.act .rh{opacity:1}
+.pi.sel{outline:2px solid #c8371e;outline-offset:1px}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
+.pbar .seltools{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.chk{width:100%;border-collapse:collapse;font-size:14px}
+.chk td{padding:4px 3px;border-bottom:1px solid var(--line);vertical-align:middle}
+.chk input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+.chk input[type=text]{font-size:14px;padding:5px 7px}
+.newbox{margin-top:10px;padding:12px;border:1px solid var(--acc);border-radius:8px;background:var(--bg)}
+.msg{font-size:13px;color:var(--acc);min-height:18px;margin-top:6px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+.preview{display:flex;flex-direction:column;gap:18px;align-items:center}
+.pcount{font-size:13px;color:var(--mute);align-self:flex-start}
+/* report pages: 1cqw = 6.12pt */
+.page{width:100%;max-width:816px;aspect-ratio:8.5/11;background:#fff;color:#000;position:relative;container-type:inline-size;box-shadow:0 1px 2px rgba(0,0,0,.15),0 8px 24px rgba(0,0,0,.12);overflow:hidden;font-family:"Times New Roman",Times,serif}
+.page>*{position:absolute}
+.page .ab{position:absolute}
+.sticky{position:sticky;top:12px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none;overflow:visible}.side::after{display:none}}
+@media(prefers-reduced-motion:no-preference){.ph{transition:transform .15s}}
+</style>
+<script src="jspdf.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div><h1>TPP Report Builder</h1><p>Fill in the site details, drop in photos, add captions, then save the PDF.</p></div>
+  <div class="row"><button id="reset">New report</button><button class="pri" id="save">Save PDF</button></div>
+</header>
+<div class="msg" id="topmsg" style="max-width:1500px;margin:6px auto 0;padding:0 max(2vw,14px)"></div>
+
+<main class="wrap">
+<section class="side">
+  <div class="card">
+    <h2>Site</h2>
+    <div class="row"><select id="site" style="flex:1" aria-label="Site"></select><button class="sm" id="newSite">+ New site</button></div>
+    <div id="newBox" class="newbox" hidden>
+      <label for="siteName">New site name</label><input type="text" id="siteName" placeholder="e.g. 88 Pine Street">
+      <label for="tmpl">Checklist</label><select id="tmpl"><option value="9">Standard (9 items)</option><option value="11">Standard plus means and methods, barricades (11 items)</option></select>
+      <p class="hint">Fill in the project, DOB number, address and notes below, then click Add site.</p>
+      <div class="row" style="margin-top:8px"><button class="pri sm" id="addSite">Add site</button><button class="sm" id="cancelNew">Cancel</button></div>
+    </div>
+    <div class="grid2">
+      <div><label for="date">Inspection date</label><input type="date" id="date"></div>
+      <div><label for="short">File name prefix</label><input type="text" id="short"></div>
+    </div>
+    <label for="project">Project</label><input type="text" id="project">
+    <label for="dob">DOB application no.</label><input type="text" id="dob">
+    <label for="address">Address</label><input type="text" id="address">
+    <label for="notes">Notes</label><textarea id="notes"></textarea>
+    <label for="inspector">Inspector</label><input type="text" id="inspector">
+    <div class="row" id="siteBtns" style="margin-top:12px"><button class="sm" id="saveSite">Save changes to this site</button><button class="sm" id="delSite">Delete site</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Photos</h2>
+    <label style="margin-top:0">Photos per page</label>
+    <div class="seg" id="per"></div>
+    <label>Arrangement</label>
+    <div class="seg" id="mode"><button data-v="smart">Smart (by orientation)</button><button data-v="grid">Even grid</button></div>
+    <div class="drop" id="drop" tabindex="0" role="button" style="margin-top:12px">Drop photos here, or click to choose<br><small>JPG or PNG. You can select many at once.</small></div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <datalist id="caps"></datalist>
+    <div class="photos" id="photos"></div>
+    <label>PDF size</label>
+    <div class="seg" id="qual"><button data-v="web">Web upload (smaller)</button><button data-v="print">Print (sharper)</button></div>
+    <p class="hint">Move or resize photos right on the page preview. Use the menu under a caption to move a photo to another page.</p>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Checklist</summary>
+      <label>Work being performed per the tenant protection plan</label>
+      <div class="seg" id="yn"><button data-v="yes">Yes</button><button data-v="no">No</button></div>
+      <table class="chk" id="chk" style="margin-top:10px"></table>
+      <div class="row" style="margin-top:8px"><button class="sm" id="addItem">Add item</button></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Letterhead</summary>
+      <label for="lh1">Company</label><input type="text" id="lh1">
+      <label for="lh2">Address</label><input type="text" id="lh2">
+      <label for="lh3">Phone</label><input type="text" id="lh3">
+      <label for="lh4">Email</label><input type="text" id="lh4">
+      <label for="lh5">Report title</label><input type="text" id="lh5">
+    </details>
+  </div>
+</section>
+
+<section>
+  <div class="preview" id="preview"></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const BASE_ITEMS=["Egress","Fire safety","Health requirements","Compliance with housing standards","Structural safety","Noise restrictions","Maintaining essential services","Tenant protection plan violation","Amended Plan"];
+const EXTRA=["Means and Methods such as temporary fire-rated assemblies, opening protectives, or dust containment procedures","Barricades, signs, drop cloths, and other protective means"];
+const mkItems=list=>list.map(t=>{const na=t==="Tenant protection plan violation"||t==="Amended Plan";return {text:t,on:!na,comment:na?"N/A":"Verified, Compliant."}});
+const CFG=window.TPP_CONFIG||{};
+const DEFAULT_SITES=Array.isArray(CFG.sites)&&CFG.sites.length?CFG.sites:[{name:"New site",short:"",project:"",dob:"",address:"",notes:"",items:mkItems(BASE_ITEMS)}];
+const DEFAULT_LH=CFG.lh||{c:"",a:"",p:"",e:"",t:"Tenant Protection Plan Compliance Report"};
+const CAPTIONS=["Signs are posted","Fire extinguishers on site","Work in progress","Paint work in progress","Paint work completed","Egress path clear","Dust containment in place","Debris removed","Protective coverings in place","Exit signs in place"];
+const store={get(k,d){try{const v=localStorage.getItem("tpp:"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("tpp:"+k,JSON.stringify(v))}catch(e){}}};
+
+let sites=store.get("sites",DEFAULT_SITES);
+let lh=store.get("lh",DEFAULT_LH);
+let S={site:0,date:"",short:"",project:"",dob:"",address:"",notes:"",inspector:store.get("inspector",CFG.inspector||""),yes:true,items:[],per:2,pages:[]};
+let uid=0;
+
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function us(iso){if(!iso)return"";const [y,m,d]=iso.split("-");return m+"/"+d+"/"+y}
+function loadSite(i){const s=sites[i];if(!s)return;S.site=i;Object.assign(S,{short:s.short,project:s.project,dob:s.dob,address:s.address,notes:s.notes||"",items:JSON.parse(JSON.stringify(s.items))});fillForm();renderChk();render()}
+function fillSites(){$("site").innerHTML="";sites.forEach((s,i)=>{const o=document.createElement("option");o.value=i;o.textContent=s.name;$("site").append(o)});$("site").value=S.site}
+function fillForm(){for(const k of["date","short","project","dob","address","notes","inspector"])$(k).value=S[k];
+ $("lh1").value=lh.c;$("lh2").value=lh.a;$("lh3").value=lh.p;$("lh4").value=lh.e;$("lh5").value=lh.t;
+ [...$("yn").children].forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.v==="yes")===S.yes)))}
+
+for(const k of["date","short","project","dob","address","notes","inspector"])$(k).addEventListener("input",e=>{S[k]=e.target.value;if(k==="inspector")store.set("inspector",S.inspector);render()});
+[["lh1","c"],["lh2","a"],["lh3","p"],["lh4","e"],["lh5","t"]].forEach(([id,k])=>$(id).addEventListener("input",e=>{lh[k]=e.target.value;store.set("lh",lh);render()}));
+$("site").addEventListener("change",e=>loadSite(+e.target.value));
+$("yn").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.yes=b.dataset.v==="yes";fillForm();render()});
+let newMode=false;
+const tmplItems=()=>mkItems($("tmpl").value==="11"?[...EXTRA,...BASE_ITEMS]:BASE_ITEMS);
+function setNew(on){newMode=on;$("newBox").hidden=!on;$("siteBtns").hidden=on;$("site").disabled=on;$("newSite").disabled=on}
+$("newSite").addEventListener("click",()=>{setNew(true);$("siteName").value="";Object.assign(S,{short:"",project:"",dob:"",address:"",notes:"",items:tmplItems()});fillForm();renderChk();render();$("siteName").focus()});
+$("tmpl").addEventListener("change",()=>{S.items=tmplItems();renderChk();render()});
+$("siteName").addEventListener("input",e=>{if(!S.short||S.short===S._auto){S.short=S._auto=e.target.value.trim();$("short").value=S.short;render()}});
+$("cancelNew").addEventListener("click",()=>{setNew(false);loadSite(S.site)});
+$("addSite").addEventListener("click",()=>{
+ const name=$("siteName").value.trim();
+ if(!name){msg("Give the new site a name.");$("siteName").focus();return}
+ if(sites.some(x=>x.name.toLowerCase()===name.toLowerCase())){msg("A site called \""+name+"\" already exists.");return}
+ sites.push({name,short:S.short||name,project:S.project,dob:S.dob,address:S.address,notes:S.notes,items:JSON.parse(JSON.stringify(S.items))});
+ store.set("sites",sites);S.site=sites.length-1;setNew(false);fillSites();msg("Added \""+name+"\". It is saved in this browser.")});
+$("saveSite").addEventListener("click",()=>{const x=sites[S.site];if(!x)return;
+ Object.assign(x,{short:S.short,project:S.project,dob:S.dob,address:S.address,notes:S.notes,items:JSON.parse(JSON.stringify(S.items))});
+ store.set("sites",sites);msg("Saved changes to \""+x.name+"\".")});
+let delArm=0;
+$("delSite").addEventListener("click",()=>{
+ if(sites.length<2){msg("Keep at least one site.");return}
+ if(Date.now()-delArm>4000){delArm=Date.now();$("delSite").textContent="Click again to delete";setTimeout(()=>$("delSite").textContent="Delete site",4000);return}
+ delArm=0;$("delSite").textContent="Delete site";const n=sites[S.site].name;sites.splice(S.site,1);store.set("sites",sites);S.site=0;fillSites();loadSite(0);msg("Removed \""+n+"\".")});
+$("reset").addEventListener("click",()=>{if(newMode)setNew(false);S.pages=[];S.date=today();loadSite(S.site);renderPhotos();msg("Started a new report. Photos cleared.")});
+
+/* checklist editor */
+function renderChk(){const t=$("chk");t.innerHTML="";S.items.forEach((it,i)=>{
+ const tr=t.insertRow();const a=tr.insertCell(),b=tr.insertCell(),c=tr.insertCell(),d=tr.insertCell();
+ const cb=document.createElement("input");cb.type="checkbox";cb.checked=it.on;cb.setAttribute("aria-label","Checked: "+it.text);
+ cb.onchange=()=>{it.on=cb.checked;if(cb.checked&&it.comment==="N/A")it.comment="Verified, Compliant.";if(!cb.checked&&it.comment==="Verified, Compliant.")it.comment="N/A";renderChk();render()};a.append(cb);
+ const tx=document.createElement("input");tx.type="text";tx.value=it.text;tx.oninput=()=>{it.text=tx.value;render()};b.append(tx);
+ const cm=document.createElement("input");cm.type="text";cm.value=it.comment;cm.style.width="110px";cm.oninput=()=>{it.comment=cm.value;render()};c.append(cm);
+ const x=document.createElement("button");x.className="sm";x.textContent="×";x.setAttribute("aria-label","Remove item");x.onclick=()=>{S.items.splice(i,1);renderChk();render()};d.append(x)})}
+$("addItem").addEventListener("click",()=>{S.items.push({text:"New item",on:true,comment:"Verified, Compliant."});renderChk();render()});
+
+/* per page */
+[1,2,4,6].forEach(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{S.per=n;store.set("per",n);perUI();if(S.pages.length){repaginate();msg("All photo pages re-arranged at "+n+" per page.")}};$("per").append(b)});
+S.per=store.get("per",2);
+S.mode=store.get("mode","smart");S.qual=store.get("qual","web");S.sel=null;
+function segUI(id,v){[...$(id).children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)))}
+segUI("mode",S.mode);segUI("qual",S.qual);
+$("mode").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.mode=b.dataset.v;store.set("mode",S.mode);segUI("mode",S.mode);
+ S.pages.forEach(pg=>{pg.manual=false;layout(pg)});render();if(S.pages.length)msg(S.mode==="smart"?"Photos arranged by orientation.":"Photos arranged in an even grid.")});
+$("qual").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.qual=b.dataset.v;store.set("qual",S.qual);segUI("qual",S.qual)});
+function perUI(){[...$("per").children].forEach(b=>b.setAttribute("aria-pressed",String(+b.textContent===S.per)))}
+CAPTIONS.forEach(c=>{const o=document.createElement("option");o.value=c;$("caps").append(o)});
+
+/* photos and pages */
+const drop=$("drop"),file=$("file");
+drop.onclick=()=>file.click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();file.click()}};
+file.onchange=()=>{addFiles(file.files);file.value=""};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");addFiles(e.dataTransfer.files)};
+async function shrink(f){
+ const url=URL.createObjectURL(f);const img=new Image();img.src=url;
+ try{await img.decode()}catch(e){URL.revokeObjectURL(url);throw e}
+ const m=1800,r=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));
+ const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*r);c.height=Math.round(img.naturalHeight*r);
+ c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ return {src:c.toDataURL("image/jpeg",.85),w:c.width,h:c.height}}
+const allPhotos=()=>S.pages.flatMap(p=>p.items);
+function layout(pg){
+ if(S.mode==="smart"&&pg.items.length){smart(pg.items).forEach((r,i)=>Object.assign(pg.items[i],{x:r.x,y:r.y,bw:r.w,bh:r.h}));return}
+ const cs=cells(Math.max(S.per,pg.items.length));pg.items.forEach((p,i)=>{const f=fit(p,cs[i]);Object.assign(p,{x:f.x,y:f.y,bw:f.w,bh:f.h})})}
+/* Smart layout: tries every way of splitting the photos (in order) into rows, sizes each row so it spans the page width,
+   shrinks everything if it is too tall, and keeps the split that gives the photos the most area. Portrait photos end up
+   side by side, landscape photos stacked. */
+function smart(items){const X=72,Y=150,W=468,H=598,g=14,cap=18,n=items.length,ar=items.map(p=>p.w/p.h);let best=null;
+ for(let m=0;m<(1<<(n-1));m++){const rows=[];let cur=[0];for(let i=1;i<n;i++){if(m&(1<<(i-1))){rows.push(cur);cur=[i]}else cur.push(i)}rows.push(cur);
+  const hs=rows.map(r=>(W-g*(r.length-1))/r.reduce((a,i)=>a+ar[i],0));
+  const fixed=rows.length*cap+g*(rows.length-1),sum=hs.reduce((a,b)=>a+b,0),sc=Math.min(1,(H-fixed)/sum);
+  const area=rows.reduce((a,r,k)=>a+r.reduce((b,i)=>b+ar[i]*(hs[k]*sc)**2,0),0);
+  const worst=Math.min(...rows.flatMap((r,k)=>r.map(i=>Math.min(ar[i]*hs[k]*sc,hs[k]*sc))));
+  const score=area*(1+0.15*Math.min(1,worst/150));
+  if(!best||score>best.score)best={score,rows,hs,sc}}
+ const out=[];let y=Y;best.rows.forEach((r,k)=>{const h=best.hs[k]*best.sc,rw=r.reduce((a,i)=>a+ar[i]*h,0)+g*(r.length-1);let x=X+(W-rw)/2;
+  r.forEach(i=>{const w=ar[i]*h;out[i]={x,y:y+cap,w,h};x+=w+g});y+=cap+h+g});return out}
+function place(pg,p){if(!pg.manual){layout(pg);return}const cs=cells(Math.max(S.per,pg.items.length));const f=fit(p,cs[pg.items.length-1]);Object.assign(p,{x:f.x,y:f.y,bw:f.w,bh:f.h})}
+function newPage(at){const pg={id:++uid,items:[],manual:false};if(at==null)S.pages.push(pg);else S.pages.splice(at,0,pg);return pg}
+function repaginate(){const all=allPhotos();S.pages=[];all.forEach(p=>{let last=S.pages[S.pages.length-1];if(!last||last.items.length>=S.per)last=newPage();last.items.push(p)});S.pages.forEach(layout);renderPhotos();render()}
+async function addFiles(list){const fs=[...list].filter(f=>f.type.startsWith("image/")||/\.(heic|heif)$/i.test(f.name));let bad=[];
+ msg("Adding "+fs.length+" photo"+(fs.length===1?"":"s")+"…");
+ for(const f of fs){try{const r=await shrink(f);const p={id:++uid,caption:"",...r};let last=S.pages[S.pages.length-1];if(!last||last.items.length>=S.per)last=newPage();last.items.push(p);place(last,p)}catch(e){bad.push(f.name)}}
+ renderPhotos();render();
+ msg(bad.length?"Could not read: "+bad.join(", ")+". iPhone HEIC photos may need converting to JPG first.":"")}
+function movePage(i,j){if(j<0||j>=S.pages.length)return;const [pg]=S.pages.splice(i,1);S.pages.splice(j,0,pg);renderPhotos();render()}
+function removePage(i){S.pages.splice(i,1);renderPhotos();render()}
+function autoPage(i){S.pages[i].manual=false;layout(S.pages[i]);render()}
+function selPhoto(){for(const pg of S.pages)for(const p of pg.items)if(p.id===S.sel)return {p,pg};return null}
+function nudge(dx,dy,ds){const o=selPhoto();if(!o)return;const {p,pg}=o;
+ if(ds){const cx=p.x+p.bw/2,cy=p.y+p.bh/2;let nw=clamp(p.bw*ds,40,576),nh=nw*p.h/p.w;if(nh>622){nh=622;nw=nh*p.w/p.h}p.bw=nw;p.bh=nh;p.x=cx-nw/2;p.y=cy-nh/2}
+ p.x=clamp(p.x+dx,18,594-p.bw);p.y=clamp(p.y+dy,152,774-p.bh);pg.manual=true;render()}
+function centerSel(){const o=selPhoto();if(!o)return;o.p.x=306-o.p.bw/2;o.pg.manual=true;render()}
+function fullWidthSel(){const o=selPhoto();if(!o)return;const {p,pg}=o;let w=468,h=w*p.h/p.w;if(h>598-18){h=580;w=h*p.w/p.h}p.bw=w;p.bh=h;p.x=306-w/2;p.y=clamp(p.y,152,774-h);pg.manual=true;render()}
+document.addEventListener("keydown",e=>{if(S.sel==null)return;const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+ const st=e.shiftKey?10:1;const k=e.key;
+ if(k==="ArrowLeft")nudge(-st,0);else if(k==="ArrowRight")nudge(st,0);else if(k==="ArrowUp")nudge(0,-st);else if(k==="ArrowDown")nudge(0,st);
+ else if(k==="+"||k==="=")nudge(0,0,1.05);else if(k==="-"||k==="_")nudge(0,0,1/1.05);else if(k==="Escape"){S.sel=null;render();return}else return;e.preventDefault()});
+document.addEventListener("pointerdown",e=>{if(S.sel!=null&&!e.target.closest(".pi,.pbar"))setTimeout(()=>{S.sel=null;render()})});
+function sendPhoto(p,from,to){const src=S.pages[from];src.items.splice(src.items.indexOf(p),1);
+ const dst=to==="new"?newPage(from+1):S.pages[to];dst.items.push(p);place(dst,p);
+ if(!src.items.length)S.pages.splice(S.pages.indexOf(src),1);else if(!src.manual)layout(src);renderPhotos();render()}
+function removePhoto(p,pi){const pg=S.pages[pi];pg.items.splice(pg.items.indexOf(p),1);if(!pg.items.length)S.pages.splice(pi,1);else if(!pg.manual)layout(pg);renderPhotos();render()}
+function sbtn(t,l,f){const b=document.createElement("button");b.className="sm";b.textContent=t;b.setAttribute("aria-label",l);b.onclick=f;return b}
+function renderPhotos(){const box=$("photos");box.innerHTML="";
+ S.pages.forEach((pg,pi)=>{
+  const grp=document.createElement("div");grp.className="pgroup"+(pi===curPg?" on":"");grp.dataset.pg=pi;box.append(grp);
+  const s=document.createElement("div");s.className="pgsep";s.append(el("span","flex:1","Page "+(pi+2)));
+  s.append(sbtn("▲","Move page up",()=>movePage(pi,pi-1)),sbtn("▼","Move page down",()=>movePage(pi,pi+1)),sbtn("Remove page","Remove page and its photos",()=>removePage(pi)));grp.append(s);
+  pg.items.forEach((p,i)=>{
+   const row=document.createElement("div");row.className="ph";
+   const im=document.createElement("img");im.src=p.src;im.alt="";
+   const mid=document.createElement("div");mid.style.cssText="display:flex;flex-direction:column;gap:4px";
+   const inp=document.createElement("input");inp.type="text";inp.placeholder="Caption, e.g. Signs are posted";inp.value=p.caption;inp.setAttribute("list","caps");inp.setAttribute("aria-label","Caption");
+   inp.oninput=()=>{p.caption=inp.value;render()};
+   const sel=document.createElement("select");sel.setAttribute("aria-label","Move photo to page");sel.style.cssText="font-size:13px;padding:3px 6px";
+   S.pages.forEach((_,k)=>{const o=document.createElement("option");o.value=k;o.textContent=k===pi?"On page "+(k+2):"Move to page "+(k+2);sel.append(o)});
+   const on=document.createElement("option");on.value="new";on.textContent="Move to a new page";sel.append(on);sel.value=pi;
+   sel.onchange=()=>{const v=sel.value;if(v!=String(pi))sendPhoto(p,pi,v==="new"?"new":+v)};
+   mid.append(inp,sel);
+   const ctl=document.createElement("div");ctl.className="ctl";
+   const x=document.createElement("button");x.textContent="✕";x.setAttribute("aria-label","Remove photo");x.onclick=()=>removePhoto(p,pi);ctl.append(x);
+   row.append(im,mid,ctl);grp.append(row);
+   row.onmouseenter=()=>hl(p.id,true);row.onmouseleave=()=>hl(p.id,false);
+   inp.addEventListener("focus",()=>showPage(pi))})})}
+function hl(id,on){const e=document.querySelector('.pi[data-id="'+id+'"]');if(e)e.classList.toggle("hl",on)}
+function showPage(pi){const e=document.querySelector('.pwrap[data-pg="'+pi+'"]');if(!e)return;const r=e.getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)e.scrollIntoView({behavior:"smooth",block:"start"})}
+
+/* shared geometry, in points (letter 612 x 792) */
+function cells(n){const X=72,Y=150,W=468,H=598,g=14,cap=16;
+ const cols=n>=2?2:1,rows=Math.ceil(n/cols);const cw=(W-g*(cols-1))/cols,ch=(H-g*(rows-1))/rows;
+ const out=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=X+c*(cw+g),y=Y+r*(ch+g);out.push({x,y,w:cw,cap,iy:y+cap+2,ih:ch-cap-2})}return out}
+function fit(p,box){const r=Math.min(box.w/p.w,box.ih/p.h);const w=p.w*r,h=p.h*r;return {x:box.x+(box.w-w)/2,y:box.iy,w,h}}
+function splitAddr(a){const m=a.match(/^(.*?\d)(st|nd|rd|th)(\b.*)$/);return m?[m[1],m[2],m[3]]:[a,"",""]}
+
+/* preview */
+const cq=pt=>(pt/6.12).toFixed(3)+"cqw";
+function el(tag,css,text){const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!=null)e.textContent=text;return e}
+function header(pg){
+ pg.append(el("div",`left:${cq(72)};top:${cq(46)};width:${cq(473)};height:${cq(11)};background:#d9d9d9`));
+ const h=el("div",`left:0;right:0;top:${cq(58)};text-align:center;font-size:${cq(14)};line-height:1.15`);
+ h.append(el("div","",lh.c));const [a1,a2,a3]=splitAddr(lh.a);const ad=el("div","",a1);if(a2){ad.append(el("sup",`font-size:${cq(9)}`,a2),document.createTextNode(a3))}h.append(ad);
+ const t=el("div","","Tel: "+lh.p+" Email: ");t.append(el("span","color:#1155cc;text-decoration:underline",lh.e));h.append(t);pg.append(h);
+ pg.append(el("div",`left:0;right:0;top:${cq(116)};text-align:center;font:700 ${cq(11.5)} Arial,Helvetica,sans-serif`,lh.t));
+ pg.append(el("div",`left:${cq(72)};width:${cq(503)};top:${cq(133)};border-top:${cq(2)} solid #000`))}
+function box(on){const b=el("span",`display:inline-block;width:${cq(9)};height:${cq(9)};border:${cq(.8)} solid #000;border-radius:${cq(1.5)};position:relative;vertical-align:middle`);
+ if(on)b.append(el("span",`position:absolute;left:${cq(2.6)};top:${cq(.4)};width:${cq(3)};height:${cq(5.5)};border:solid #000;border-width:0 ${cq(.9)} ${cq(.9)} 0;transform:rotate(45deg)`));return b}
+function page1(){const pg=el("div");pg.className="page";header(pg);
+ pg.append(el("div",`left:${cq(72)};width:${cq(466)};top:${cq(154)};border-top:${cq(.7)} solid #000`));
+ const info=el("div",`left:${cq(72)};top:${cq(157)};font:700 ${cq(12)}/1.2 "Times New Roman",Times,serif`);
+ [["DATE: ",us(S.date)],["PROJECT: ",S.project],["DOB APPLICATION NO.: ",S.dob],["ADDRESS: ",S.address]].forEach(([k,v])=>info.append(el("div","",k+v)));pg.append(info);
+ pg.append(el("div",`left:${cq(72)};width:${cq(466)};top:${cq(217)};border-top:${cq(.7)} solid #000`));
+ const d=el("div",`left:${cq(72)};width:${cq(470)};top:${cq(226)};font-size:${cq(10.5)};line-height:1.3`);d.append(el("b","","DESCRIPTION OF WORK:  "),document.createTextNode("The above-referenced site was visited to perform a Tenant Protection Plan Compliance Inspection in compliance with Job drawings according to NYCBC Section 1705.26.1 and 1705.26.2"));pg.append(d);
+ const B=`border:${cq(.8)} solid #000`,P=`padding:${cq(3)} ${cq(6)}`;
+ const t=el("table",`left:${cq(72)};top:${cq(272)};width:${cq(491)};border-collapse:collapse;font-size:${cq(10.5)};line-height:1.25`);
+ const r0=t.insertRow();[["Item No.",40],["Attribute",341],["Yes",54],["No",56]].forEach(([s,w])=>{const c=r0.insertCell();c.textContent=s;c.style.cssText=`${B};${P};width:${cq(w)};text-align:center;font:700 ${cq(9.5)}/1.1 Arial,sans-serif;vertical-align:top`});
+ const r1=t.insertRow();r1.insertCell().style.cssText=B;const at=r1.insertCell();at.textContent="Alteration, Partial demolition or Construction operation is being performed in accordance with the tenant protection plan";at.style.cssText=`${B};${P}`;
+ [S.yes,!S.yes].forEach(v=>{const c=r1.insertCell();c.style.cssText=`${B};text-align:center`;c.append(box(v))});
+ const r2=t.insertRow();r2.style.background="#d9d9d9";r2.insertCell().style.cssText=B;
+ const dh=r2.insertCell();dh.colSpan=1;dh.textContent="DESCRIPTION";const ch=r2.insertCell();ch.colSpan=2;ch.textContent="COMMENTS";
+ [dh,ch].forEach(c=>c.style.cssText=`${B};${P};font:700 ${cq(11)} Arial,sans-serif;height:${cq(31)}`);
+ S.items.forEach(it=>{const r=t.insertRow();const a=r.insertCell();a.style.cssText=`${B};text-align:center`;a.append(box(it.on));
+  const b=r.insertCell();b.textContent=it.text;b.style.cssText=`${B};${P};height:${cq(26)}`;const c=r.insertCell();c.colSpan=2;c.textContent=it.comment;c.style.cssText=`${B};${P};text-align:center;vertical-align:top`});
+ const rn=t.insertRow();const n=rn.insertCell();n.colSpan=4;n.style.cssText=`${B};${P};height:${cq(37)};vertical-align:top;white-space:pre-wrap`;n.append(el("b","","Notes:\n"),document.createTextNode(S.notes));
+ const foot=el("div",`position:static;margin-top:${cq(20)};font-size:${cq(10)}`);foot.append(el("div","font-weight:700",S.inspector),el("div","font-style:italic;font-weight:700","Inspector Name & Signature"));
+ const wrap=el("div",`left:${cq(72)};top:${cq(272)};width:${cq(491)}`);t.style.position="static";wrap.append(t,foot);pg.append(wrap);return pg}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function photoPage(pg,pi){const wrap=el("div","width:100%;max-width:816px;display:flex;flex-direction:column;gap:6px");wrap.className="pwrap"+(pi===curPg?" on":"");wrap.dataset.pg=pi;
+ const bar=el("div");bar.className="pbar";bar.append(el("b","flex:1","Page "+(pi+2)+(pg.manual?" · custom layout":"")));
+ const hasSel=pg.items.some(p=>p.id===S.sel);
+ if(hasSel){const t=el("span");t.className="seltools";t.append(el("span","font-size:12px;color:var(--mute)","Selected photo:"),sbtn("−","Make smaller",()=>nudge(0,0,1/1.1)),sbtn("+","Make larger",()=>nudge(0,0,1.1)),sbtn("Center","Center horizontally",centerSel),sbtn("Full width","Fit to page width",fullWidthSel));bar.append(t)}
+ bar.append(sbtn("▲ Up","Move page up",()=>movePage(pi,pi-1)),sbtn("▼ Down","Move page down",()=>movePage(pi,pi+1)),sbtn("Auto-arrange","Reset this page to the automatic layout",()=>autoPage(pi)),sbtn("Remove","Remove page and its photos",()=>removePage(pi)));
+ const page=el("div");page.className="page";header(page);
+ pg.items.forEach(p=>{
+  const w=el("div",`left:${cq(p.x)};top:${cq(p.y)};width:${cq(p.bw)};height:${cq(p.bh)}`);w.className="pi"+(p.id===S.sel?" sel":"");w.dataset.id=p.id;
+  const cap=el("div",`width:max(100%,${cq(150)});font-size:${cq(10)};margin-bottom:${cq(3)}`,p.caption);cap.className="cap";
+  const im=el("img");im.src=p.src;im.alt=p.caption;w.append(cap,im);
+  ["nw","ne","sw","se"].forEach(c=>{const h=el("div");h.className="rh "+c;h.dataset.c=c;h.title="Drag to resize";w.append(h)});
+  page.append(w);
+  w.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.preventDefault();
+   const first=S.sel!==p.id;S.sel=p.id;page.querySelectorAll(".pi.sel").forEach(x=>x!==w&&x.classList.remove("sel"));w.classList.add("sel");
+   const R=page.getBoundingClientRect(),sc=612/R.width,pt=ev=>({x:(ev.clientX-R.left)*sc,y:(ev.clientY-R.top)*sc});
+   const corner=e.target.dataset&&e.target.dataset.c,s0=pt(e),o={x:p.x,y:p.y,w:p.bw,h:p.bh},ar=p.w/p.h;
+   const ax=corner&&corner.includes("w")?o.x+o.w:o.x,ay=corner&&corner.includes("n")?o.y+o.h:o.y;
+   document.body.classList.add("dragging");w.classList.add("act");
+   const mv=ev=>{const q=pt(ev);
+    if(!corner){p.x=clamp(o.x+q.x-s0.x,18,594-p.bw);p.y=clamp(o.y+q.y-s0.y,152,774-p.bh)}
+    else{const left=corner.includes("w"),up=corner.includes("n");
+     const maxW=left?ax-18:594-ax,maxH=up?ay-152:774-ay;
+     let nw=Math.max(Math.abs(q.x-ax),Math.abs(q.y-ay)*ar);nw=clamp(nw,40,Math.min(maxW,maxH*ar));const nh=nw/ar;
+     p.bw=nw;p.bh=nh;p.x=left?ax-nw:ax;p.y=up?ay-nh:ay}
+    w.style.left=cq(p.x);w.style.top=cq(p.y);w.style.width=cq(p.bw);w.style.height=cq(p.bh)};
+   const up=()=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
+    document.body.classList.remove("dragging");w.classList.remove("act");
+    if(p.x!==o.x||p.y!==o.y||p.bw!==o.w)pg.manual=true;if(first||pg.manual)render()};
+   window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)})});
+ wrap.append(bar,page);return wrap}
+let raf=0;function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function draw(){const pv=$("preview");pv.innerHTML="";const n=allPhotos().length;
+ const c=el("div","",(1+S.pages.length)+" page"+(S.pages.length?"s":"")+" · "+n+" photo"+(n===1?"":"s")+" · "+fname());c.className="pcount";pv.append(c);
+ if(n)pv.append(el("div","font-size:13px;color:var(--mute);align-self:flex-start","Drag a photo to move it, or drag any corner to resize. Click a photo to select it, then use the arrow keys to nudge (Shift for bigger steps) and + or − to resize."));
+ const p1=page1();p1.dataset.pg=-1;pv.append(p1);S.pages.forEach((pg,i)=>pv.append(photoPage(pg,i)));watchPages()}
+let curPg=-1,pageObs=null,overSide=false;const ratios=new Map();
+$("photos").closest(".side").addEventListener("pointerenter",()=>overSide=true);
+$("photos").closest(".side").addEventListener("pointerleave",()=>overSide=false);
+function watchPages(){if(pageObs)pageObs.disconnect();ratios.clear();
+ pageObs=new IntersectionObserver(es=>{for(const e of es)ratios.set(+e.target.dataset.pg,e.isIntersecting?e.intersectionRect.height:0);
+  let best=curPg,bh=-1;ratios.forEach((h,k)=>{if(h>bh){bh=h;best=k}});if(best!==curPg)setPg(best)},{threshold:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1]});
+ document.querySelectorAll("#preview [data-pg]").forEach(e=>pageObs.observe(e))}
+function setPg(k){curPg=k;
+ document.querySelectorAll(".pgroup,.pwrap").forEach(e=>e.classList.toggle("on",+e.dataset.pg===k));
+ if(overSide||innerWidth<=900)return;const side=$("photos").closest(".side");
+ if(k<0){side.scrollTo({top:0,behavior:"smooth"});return}
+ const g=document.querySelector('.pgroup[data-pg="'+k+'"]');if(!g)return;
+ side.scrollTo({top:g.getBoundingClientRect().top-side.getBoundingClientRect().top+side.scrollTop-8,behavior:"smooth"})}
+function fname(){const [y,m,d]=(S.date||today()).split("-");return (S.short||"Site")+" - "+m+"_"+d+" TPP Inspection Report.pdf"}
+
+/* PDF */
+function pdfHeader(doc){doc.setFillColor(217,217,217);doc.rect(72,46,473,11,"F");doc.setTextColor(0);
+ doc.setFont("times","normal");doc.setFontSize(14);doc.text(lh.c,306,70,{align:"center"});
+ const [a1,a2,a3]=splitAddr(lh.a);const w1=doc.getTextWidth(a1),w3=doc.getTextWidth(a3);doc.setFontSize(9);const w2=doc.getTextWidth(a2);
+ let x=306-(w1+w2+w3)/2;doc.setFontSize(14);doc.text(a1,x,86);doc.setFontSize(9);doc.text(a2,x+w1,81);doc.setFontSize(14);doc.text(a3,x+w1+w2,86);
+ const t1="Tel: "+lh.p+" Email: ",tw=doc.getTextWidth(t1),ew=doc.getTextWidth(lh.e);x=306-(tw+ew)/2;doc.text(t1,x,102);
+ doc.setTextColor(17,85,204);doc.text(lh.e,x+tw,102);doc.setDrawColor(17,85,204);doc.setLineWidth(.7);doc.line(x+tw,103.5,x+tw+ew,103.5);doc.setTextColor(0);doc.setDrawColor(0);
+ doc.setFont("helvetica","bold");doc.setFontSize(11.5);doc.text(lh.t,306,126,{align:"center"});doc.setLineWidth(2);doc.line(72,133,575,133)}
+function pdfBox(doc,cx,cy,on){doc.setLineWidth(.8);doc.roundedRect(cx-4.5,cy-4.5,9,9,1.5,1.5,"S");if(on){doc.setLineWidth(.9);doc.lines([[2,2.3],[3.6,-5]],cx-2.6,cy+.2,[1,1],"S",false)}}
+const encCache=new Map();
+async function encode(p){const dpi=S.qual==="print"?250:150,q=S.qual==="print"?0.88:0.72;
+ let tw=Math.round(p.bw/72*dpi),th=Math.round(p.bh/72*dpi);if(tw>=p.w){tw=p.w;th=p.h}
+ const key=p.id+"|"+tw+"|"+q;if(encCache.has(key))return encCache.get(key);
+ const img=new Image();img.src=p.src;await img.decode();const c=document.createElement("canvas");c.width=tw;c.height=th;
+ const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(img,0,0,tw,th);const out={src:c.toDataURL("image/jpeg",q),key};encCache.set(key,out);return out}
+async function buildPdf(){const enc={};for(const p of allPhotos())enc[p.id]=await encode(p);
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"pt",format:"letter"});
+ pdfHeader(doc);doc.setLineWidth(.7);doc.line(72,154,538,154);
+ doc.setFont("times","bold");doc.setFontSize(12);[["DATE: ",us(S.date)],["PROJECT: ",S.project],["DOB APPLICATION NO.: ",S.dob],["ADDRESS: ",S.address]].forEach(([k,v],i)=>doc.text(k+v,72,167+i*14.4));
+ doc.line(72,217,538,217);
+ doc.setFontSize(10.5);const lab="DESCRIPTION OF WORK:  ";const lw=doc.getTextWidth(lab);doc.text(lab,72,236);doc.setFont("times","normal");
+ const desc="The above-referenced site was visited to perform a Tenant Protection Plan Compliance Inspection in compliance with Job drawings according to NYCBC Section 1705.26.1 and 1705.26.2";
+ const first=doc.splitTextToSize(desc,470-lw)[0];doc.text(first,72+lw,236);doc.text(doc.splitTextToSize(desc.slice(first.length).trim(),470),72,249);
+ const X=[72,112,453,507,563];let y=272;doc.setLineWidth(.8);
+ doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.rect(72,y,491,24);[112,453,507].forEach(x=>doc.line(x,y,x,y+24));
+ doc.text("Item",92,y+9,{align:"center"});doc.text("No.",92,y+19,{align:"center"});doc.setFont("times","bold");doc.setFontSize(11);doc.text("Attribute",282,y+11,{align:"center"});doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.text("Yes",480,y+10,{align:"center"});doc.text("No",535,y+10,{align:"center"});y+=24;
+ doc.setFont("times","normal");doc.setFontSize(10.5);const al=doc.splitTextToSize("Alteration, Partial demolition or Construction operation is being performed in accordance with the tenant protection plan",329);
+ const h1=Math.max(31,al.length*13+8);doc.rect(72,y,491,h1);[112,453,507].forEach(x=>doc.line(x,y,x,y+h1));doc.text(al,118,y+12);pdfBox(doc,480,y+h1/2,S.yes);pdfBox(doc,535,y+h1/2,!S.yes);y+=h1;
+ doc.setFillColor(217,217,217);doc.rect(72,y,491,31,"FD");doc.line(112,y,112,y+31);doc.line(397,y,397,y+31);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("DESCRIPTION",118,y+19);doc.text("COMMENTS",403,y+19);y+=31;
+ doc.setFont("times","normal");doc.setFontSize(10.5);
+ S.items.forEach(it=>{const ls=doc.splitTextToSize(it.text,273),cl=doc.splitTextToSize(it.comment,154);const h=Math.max(26,Math.max(ls.length,cl.length)*13+8);
+  doc.rect(72,y,491,h);doc.line(112,y,112,y+h);doc.line(397,y,397,y+h);pdfBox(doc,92,y+h/2,it.on);
+  doc.text(ls,118,y+h/2-(ls.length-1)*6.5+3.5);doc.text(cl,480,y+11,{align:"center"});y+=h});
+ const nl=doc.splitTextToSize(S.notes||"",479);const nh=Math.max(37,nl.length*13+22);doc.rect(72,y,491,nh);doc.setFont("times","bold");doc.text("Notes:",78,y+12);doc.setFont("times","normal");if(S.notes)doc.text(nl,78,y+25);y+=nh;
+ doc.setFontSize(10);doc.setFont("times","bold");doc.text(S.inspector||"",72,y+28);doc.setFont("times","bolditalic");doc.text("Inspector Name & Signature",72,y+40);
+ S.pages.forEach(pg=>{doc.addPage();pdfHeader(doc);doc.setFont("times","normal");doc.setFontSize(10);
+  pg.items.forEach(p=>{if(p.caption)doc.text(doc.splitTextToSize(p.caption,Math.max(p.bw,150))[0],p.x,p.y-5);doc.addImage(enc[p.id].src,"JPEG",p.x,p.y,p.bw,p.bh,enc[p.id].key,"FAST")})});
+ return doc.output("arraybuffer")}
+
+let dl=null;
+(async()=>{try{dl=await window.claude?.use?.("downloads")}catch(e){dl=null}})();
+$("save").addEventListener("click",async()=>{
+ if(!window.jspdf){msg("The PDF library has not loaded yet. Check your connection and try again.");return}
+ if(!allPhotos().length)msg("No photos yet. Saving page 1 only.");
+ msg("Building the PDF…");let buf;try{buf=await buildPdf()}catch(e){msg("Could not build the PDF: "+e.message);return}
+ const mb=(buf.byteLength/1048576).toFixed(1)+" MB";
+ if(!dl&&!window.claude){const u=URL.createObjectURL(new Blob([buf],{type:"application/pdf"}));const a=document.createElement("a");a.href=u;a.download=fname();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg("Saved "+fname()+" ("+mb+").");return}
+ if(!dl){msg("Saving is not available in this view. Open this tool in claude.ai to save the PDF.");return}
+ try{await dl.save({filename:fname(),data:buf});msg("Saved "+fname()+" ("+mb+").")}
+ catch(e){const c=e&&e.code;msg(c==="declined"?"Save cancelled.":c==="rate_limited"?"A save prompt is already open. Try again in a moment.":c==="host_unavailable"?"This app cannot save files. Open the tool in a browser on a computer.":"Could not save the PDF ("+(c||"error")+").")}});
+let mt;function msg(t){$("topmsg").textContent=t;clearTimeout(mt);if(t)mt=setTimeout(()=>$("topmsg").textContent="",9000)}
+
+S.date=today();fillSites();perUI();loadSite(0);renderPhotos();
+}
+</script>
+<script src="vault.js"></script>
+<style>
+dialog#users{width:min(560px,94vw);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0}
+dialog#users::backdrop{background:rgba(0,0,0,.45)}
+#users .hd{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+#users .bd{padding:14px 18px;max-height:70vh;overflow:auto}
+#users .ul{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+#users .ur{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+#users .ur b{flex:1;min-width:120px}
+#users .tag{font-size:12px;color:var(--mute)}
+#users input[type=password],#users input[type=text],#users select{font-size:15px;padding:7px 9px}
+#users .add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px;gap:8px;align-items:end}
+#users .note{font-size:13px;color:var(--mute);margin:10px 0 0}
+#users .warn{font-size:13px;color:#c8371e;min-height:18px;margin-top:8px}
+#users .ft{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line)}
+@media(max-width:520px){#users .add{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>
+{
+const $=id=>document.getElementById(id);
+const me=(()=>{try{return JSON.parse(sessionStorage.getItem("tpp:u")||"null")}catch(e){return null}})();
+const row=document.querySelector(".top .row");
+function btn(t,f,cls){const b=document.createElement("button");b.textContent=t;if(cls)b.className=cls;b.onclick=f;return b}
+if(me&&row){
+  const who=document.createElement("span");who.style.cssText="font-size:13px;color:var(--mute)";who.textContent="Signed in as "+me.name;
+  row.prepend(who);
+  if(me.role==="admin")row.insertBefore(btn("Users",openUsers),row.querySelector("#reset"));
+  row.insertBefore(btn("Log out",()=>{try{sessionStorage.clear()}catch(e){}location.reload()}),row.querySelector("#reset"));
+}
+let st=null;
+const dlg=document.createElement("dialog");dlg.id="users";document.body.append(dlg);
+dlg.innerHTML=`<div class="hd"><h2 style="margin:0">Users</h2><button class="sm" id="uClose">Close</button></div>
+<div class="bd"><div class="ul" id="uList"></div>
+<h2 style="font-size:14px;margin:6px 0 8px">Add a user</h2>
+<form class="add" id="uAdd" autocomplete="off">
+ <div><label for="uName">Username</label><input type="text" id="uName" autocapitalize="none" spellcheck="false" required></div>
+ <div><label for="uPw">Password (8+ characters)</label><input type="password" id="uPw" autocomplete="new-password" minlength="8" required></div>
+ <div><label for="uRole">Role</label><select id="uRole"><option value="user">User</option><option value="admin">Admin</option></select></div>
+ <button class="sm" type="submit" style="grid-column:1/-1;justify-self:start">Add user</button>
+</form>
+<div class="warn" id="uMsg" role="status"></div>
+<p class="note">Changes only take effect after you save and upload. Every save also changes the master key, so removed users lose access to the new version.</p></div>
+<div class="ft"><span id="uPending" style="flex:1;font-size:13px;color:var(--mute);align-self:center"></span><button class="pri" id="uSave">Save and download vault.json</button></div>`;
+$("uClose").onclick=()=>dlg.close();
+const say=t=>$("uMsg").textContent=t;
+async function openUsers(){
+  say("");dlg.showModal();$("uList").textContent="Loading…";
+  try{
+    const vault=await (await fetch("vault.json",{cache:"no-store"})).json();
+    const o=await TPPVault.withKey(vault,sessionStorage.getItem("tpp:k"));
+    const users={};for(const [id,u] of Object.entries(vault.users))users[id]={pub:u.pub,salt:u.salt,pk:u.pk};
+    st={app:o.app,dir:o.dir,users,dirty:false};draw();
+  }catch(e){$("uList").textContent="";say("The vault on the site has changed since you signed in. Log out and sign in again.")}
+}
+function draw(){
+  const l=$("uList");l.innerHTML="";
+  st.dir.forEach(d=>{
+    const r=document.createElement("div");r.className="ur";
+    const n=document.createElement("b");n.textContent=d.name;
+    const t=document.createElement("span");t.className="tag";t.textContent=(d.role==="admin"?"Admin":"User")+(d.id===me.id?" (you)":"");
+    const pw=document.createElement("input");pw.type="password";pw.placeholder="New password";pw.autocomplete="new-password";pw.style.width="150px";pw.setAttribute("aria-label","New password for "+d.name);
+    const set=btn(d.id===me.id?"Change my password":"Reset password",async()=>{
+      if(pw.value.length<8){say("Passwords need at least 8 characters.");return}
+      set.disabled=true;const u=await TPPVault.makeUser(d.name,pw.value);st.users[d.id]={pub:u.pub,salt:u.salt,pk:u.pk};pw.value="";set.disabled=false;st.dirty=true;say("Password updated for "+d.name+". Save to apply.");pend()},"sm");
+    const rm=btn("Remove",()=>{
+      if(d.id===me.id){say("You cannot remove yourself.");return}
+      st.dir=st.dir.filter(x=>x.id!==d.id);delete st.users[d.id];st.dirty=true;say("Removed "+d.name+". Save to apply.");draw();pend()},"sm");
+    r.append(n,t,pw,set,rm);l.append(r)});
+  pend()}
+function pend(){$("uPending").textContent=st&&st.dirty?"Unsaved changes":""}
+$("uAdd").onsubmit=async e=>{e.preventDefault();if(!st)return;
+  const name=$("uName").value.trim(),pw=$("uPw").value,role=$("uRole").value;
+  if(!name){say("Enter a username.");return}if(pw.length<8){say("Passwords need at least 8 characters.");return}
+  const id=await TPPVault.userId(name);if(st.users[id]){say("That username already exists.");return}
+  const u=await TPPVault.makeUser(name,pw);st.users[id]={pub:u.pub,salt:u.salt,pk:u.pk};st.dir.push({name,role,id});
+  $("uName").value="";$("uPw").value="";st.dirty=true;say("Added "+name+". Save to apply.");draw()};
+$("uSave").onclick=async()=>{if(!st)return;
+  if(!st.dir.some(d=>d.role==="admin")){say("Keep at least one admin.");return}
+  $("uSave").disabled=true;say("Encrypting…");
+  try{const v=await TPPVault.build(st.app,st.dir,st.users);
+    const u=URL.createObjectURL(new Blob([JSON.stringify(v)],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download="vault.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+    st.dirty=false;pend();
+    const m=$("uMsg");m.textContent="Downloaded vault.json. Now upload it to GitHub to apply: ";const ln=document.createElement("a");ln.href="https://github.com/Sankalp2930/tpp-report-builder/upload/main";ln.target="_blank";ln.rel="noopener";ln.textContent="open the upload page";m.append(ln,document.createTextNode(". Everyone, including you, will need to sign in again."));
+  }catch(e){say("Could not save: "+e.message)}
+  $("uSave").disabled=false};
+}
+</script>
+
+</body>
+</html>
